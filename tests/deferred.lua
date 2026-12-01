@@ -26,7 +26,31 @@ local ok, err = pcall(function()
   local caps = require('completion_capabilities').get()
   local blink = require('blink.cmp')
   assert(vim.deep_equal(caps, blink.get_lsp_capabilities(nil, true)), 'Capability snapshot differs from pinned Blink')
-  print('PASS: deferred completion advertises Blink-compatible LSP capabilities')
+  local blink_cfg = require('blink.cmp.config')
+  assert(vim.deep_equal(blink_cfg.keymap['<CR>'], { 'select_and_accept', 'fallback' }), 'Return must accept completion')
+  local selection = blink_cfg.completion.list.selection
+  local function eval_opt(v) if type(v) == 'function' then return v() end return v end
+  assert(eval_opt(selection.preselect) == true, 'First completion item must be preselected')
+  assert(eval_opt(selection.auto_insert) == false, 'Completion selection must not auto-insert before accept')
+  assert(blink_cfg.completion.accept.resolve_timeout_ms >= 500, 'Auto-import resolve timeout should allow LSP resolution')
+  print('PASS: deferred completion advertises Blink-compatible LSP capabilities and accepts on Return')
+
+  vim.bo.commentstring = '# %s'
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'alpha', 'beta', '  gamma' })
+  vim.api.nvim_win_set_cursor(0, { 1, 0 })
+  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<D-/>', true, false, true), 'xt', false)
+  assert(vim.api.nvim_buf_get_lines(0, 0, -1, false)[1] == '# alpha', 'Cmd+/ failed to comment in normal mode')
+  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<D-/>', true, false, true), 'xt', false)
+  assert(vim.api.nvim_buf_get_lines(0, 0, -1, false)[1] == 'alpha', 'Cmd+/ failed to uncomment in normal mode')
+  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('Vj<D-/>', true, false, true), 'xt', false)
+  local vis_lines = vim.api.nvim_buf_get_lines(0, 0, 2, false)
+  assert(vis_lines[1] == '# alpha' and vis_lines[2] == '# beta', 'Cmd+/ failed in visual mode')
+  vim.api.nvim_win_set_cursor(0, { 3, 4 })
+  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('i<D-/>X<D-/>Y<Esc>', true, false, true), 'xt', false)
+  assert(vim.api.nvim_buf_get_lines(0, 2, 3, false)[1] == '  gaXYmma', 'Cmd+/ failed to keep cursor position in insert mode')
+  assert(type(vim.fn.maparg(' F', 'n', false, true).callback) == 'function', 'Space F format mapping missing in normal mode')
+  assert(type(vim.fn.maparg(' F', 'x', false, true).callback) == 'function', 'Space F format mapping missing in visual mode')
+  print('PASS: Cmd+/ commenting and Space F format shortcuts work')
 
   require('lazy').load({ plugins = { 'gitsigns.nvim' } })
   local gs_config = require('gitsigns.config').config

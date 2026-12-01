@@ -62,9 +62,15 @@ return {
   { 'saghen/blink.cmp', version = '1.*', event = 'InsertEnter', opts = {
     keymap = vim.g.mobile and {
       preset = 'default', ['<Tab>'] = { 'show', 'select_next', 'fallback' },
-      ['<CR>'] = { 'accept', 'fallback' }, ['<Esc>'] = { function(cmp) cmp.hide(); return false end, 'fallback' },
-    } or { preset = 'default', ['<Esc>'] = { function(cmp) cmp.hide(); return false end, 'fallback' } },
+      ['<CR>'] = { 'select_and_accept', 'fallback' }, ['<Esc>'] = { function(cmp) cmp.hide(); return false end, 'fallback' },
+    } or {
+      preset = 'default',
+      ['<CR>'] = { 'select_and_accept', 'fallback' },
+      ['<Esc>'] = { function(cmp) cmp.hide(); return false end, 'fallback' },
+    },
     completion = {
+      accept = { resolve_timeout_ms = 500 },
+      list = { selection = { preselect = true, auto_insert = false } },
       menu = { auto_show = not vim.g.mobile, max_height = vim.g.mobile and 6 or 10,
         draw = { columns = { { 'label', 'label_description', gap = 1 } } },
       },
@@ -128,6 +134,19 @@ return {
       end
       return vim.lsp.rpc.start(cmd, dispatchers, { cwd = root, env = config.cmd_env })
     end })
+    vim.lsp.config('ty', {
+      settings = { ty = { completions = { autoImport = true } } },
+    })
+    vim.lsp.config('ts_ls', {
+      init_options = {
+        hostInfo = 'neovim',
+        preferences = {
+          includeCompletionsForModuleExports = true,
+          includeCompletionsForImportStatements = true,
+          includeCompletionsWithInsertText = true,
+        },
+      },
+    })
     -- Lint ordinary TS/JS projects even before an Oxlint config is added.
     vim.lsp.config('oxlint', { root_dir = function(bufnr, on_dir)
       local file = vim.api.nvim_buf_get_name(bufnr)
@@ -152,6 +171,7 @@ return {
     vim.lsp.config('sqls', { root_markers = { '.sqls.yml', 'package.json', 'pyproject.toml', '.git' } })
     vim.lsp.config('lua_ls', { settings = { Lua = {
       runtime = { version = 'LuaJIT' }, diagnostics = { globals = { 'vim' } },
+      completion = { autoRequire = true },
       workspace = { checkThirdParty = false }, telemetry = { enable = false },
     } } })
     local tools = require('toolchain')
@@ -184,7 +204,7 @@ return {
     },
     format_on_save = function(buf)
       if vim.g.disable_autoformat or vim.b[buf].disable_autoformat or vim.bo[buf].filetype == 'sql' then return end
-      return { timeout_ms = 1500, lsp_format = 'fallback' }
+      return { timeout_ms = 3000, lsp_format = 'fallback' }
     end,
   } },
   { 'nvim-treesitter/nvim-treesitter', branch = 'master', event = { 'BufReadPost', 'BufNewFile' },
