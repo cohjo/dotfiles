@@ -1,12 +1,20 @@
 -- Conform's selection ranges end on the last selected byte (inclusive, as LSP expects),
 -- but these CLI formatters read the end as exclusive. Move it past the last character.
-local function exclusive_range_args(name)
+-- `encoding` converts byte offset arguments (e.g. Prettier counts UTF-16 code units).
+local function exclusive_range_args(name, encoding)
   return function(self, ctx)
     local range = vim.deepcopy(ctx.range)
     local row, col = range['end'][1], range['end'][2]
     local line = vim.api.nvim_buf_get_lines(ctx.buf, row - 1, row, true)[1]
     range['end'][2] = col < 0 and 0 or col >= #line and #line or col + vim.str_utf_end(line, col + 1) + 1
-    return require('conform.formatters.' .. name).range_args(self, vim.tbl_extend('force', ctx, { range = range }))
+    local args = require('conform.formatters.' .. name).range_args(self, vim.tbl_extend('force', ctx, { range = range }))
+    if not encoding then return args end
+    local text = table.concat(vim.api.nvim_buf_get_lines(ctx.buf, 0, -1, true), '\n')
+    return vim.tbl_map(function(arg)
+      return (arg:gsub('^(%-%-range%-%a+=)(%d+)$', function(flag, offset)
+        return flag .. vim.str_utfindex(text:sub(1, tonumber(offset)), encoding)
+      end))
+    end, args)
   end
 end
 
@@ -217,7 +225,7 @@ return {
     formatters = {
       stylua = { range_args = exclusive_range_args('stylua') },
       ruff_format = { range_args = exclusive_range_args('ruff_format') },
-      prettier = { range_args = exclusive_range_args('prettier') },
+      prettier = { range_args = exclusive_range_args('prettier', 'utf-16') },
     },
     format_on_save = function(buf)
       if vim.g.disable_autoformat or vim.b[buf].disable_autoformat or vim.bo[buf].filetype == 'sql' then return end

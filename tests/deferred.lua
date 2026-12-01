@@ -64,6 +64,8 @@ local ok, err = pcall(function()
   end
   assert(range_args('stylua', { 1, 12 }):find('--range-end 13', 1, true), 'StyLua range must include the last selected byte')
   assert(range_args('ruff_format', { 2, -1 }):find('1:1-2:1', 1, true), 'Ruff range must accept a selection ending on an empty line')
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'const a="é";const b={x:1};' })
+  assert(range_args('prettier', { 1, 12 }):find('--range-start=0 --range-end=12', 1, true), 'Prettier range must use UTF-16 offsets')
   print('PASS: Cmd+/ commenting and Space F format shortcuts work')
 
   require('lazy').load({ plugins = { 'gitsigns.nvim' } })
