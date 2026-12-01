@@ -22,6 +22,7 @@ Space F (or Space lf) formats the buffer or visual selection; Space tf toggles f
 Completion: Ctrl Space opens, Ctrl n/p or Up/Down selects, Enter (or Ctrl y) accepts with auto-imports, Ctrl e cancels.
 Ctrl Space in normal/visual mode expands Treesitter selections, Backspace shrinks.
 Cmd+/ (or `gcc` / `gc`) toggles comments in normal, visual and insert modes using Neovim's built-in commenting.
+Inside tmux, Cmd+/ arrives as Alt+/, which is mapped too; use Alt+/ in terminals that do not send Cmd keys.
 
 Space hp previews a Git hunk; Space hs stages it; Space hr resets it.
 Space gb opens full Git blame details for the current line; Space tb toggles

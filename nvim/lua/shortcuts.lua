@@ -32,7 +32,7 @@ M.daily = {
   { 'n', 'n / N', 'Search', 'Next match (N goes back)' },
   { 'ciw', 'ciw', 'Edit', 'Change the word under cursor' },
   { 'ci"', 'ci"', 'Edit', 'Change text inside double quotes' },
-  { 'gcc', 'Cmd+/ · gcc', 'Edit', 'Toggle comment on current line' },
+  { 'gcc', 'Cmd+/ · Alt+/ · gcc', 'Edit', 'Toggle comment on current line' },
   { 'yy', 'yy', 'Edit', 'Copy line' },
   { 'p', 'p', 'Edit', 'Paste after cursor or line' },
   { 'u', 'u', 'Edit', 'Undo' },

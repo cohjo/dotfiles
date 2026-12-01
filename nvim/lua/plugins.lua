@@ -1,3 +1,15 @@
+-- Conform's selection ranges end on the last selected byte (inclusive, as LSP expects),
+-- but these CLI formatters read the end as exclusive. Move it past the last character.
+local function exclusive_range_args(name)
+  return function(self, ctx)
+    local range = vim.deepcopy(ctx.range)
+    local row, col = range['end'][1], range['end'][2]
+    local line = vim.api.nvim_buf_get_lines(ctx.buf, row - 1, row, true)[1]
+    range['end'][2] = col < 0 and 0 or col >= #line and #line or col + vim.str_utf_end(line, col + 1) + 1
+    return require('conform.formatters.' .. name).range_args(self, vim.tbl_extend('force', ctx, { range = range }))
+  end
+end
+
 return {
   { 'folke/tokyonight.nvim', lazy = false, priority = 1000, config = function()
     require('tokyonight').setup({ style = 'night' })
@@ -201,6 +213,11 @@ return {
       -- SQL dialects differ: use sql-formatter explicitly with project options.
       -- SQL format-on-save is intentionally disabled below.
       sql = { 'sql_formatter' },
+    },
+    formatters = {
+      stylua = { range_args = exclusive_range_args('stylua') },
+      ruff_format = { range_args = exclusive_range_args('ruff_format') },
+      prettier = { range_args = exclusive_range_args('prettier') },
     },
     format_on_save = function(buf)
       if vim.g.disable_autoformat or vim.b[buf].disable_autoformat or vim.bo[buf].filetype == 'sql' then return end

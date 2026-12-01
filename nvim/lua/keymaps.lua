@@ -17,6 +17,10 @@ map({ 'n', 'x' }, '<leader>ca', function() vim.lsp.buf.code_action() end, 'Code 
 map('n', '<leader>d', function() require('diagnostics').setup(); vim.diagnostic.open_float() end, 'Line diagnostics')
 map('n', '<leader>D', function() require('features').extra().pickers.diagnostic() end, 'Project diagnostics')
 local function format_buffer()
+  if vim.api.nvim_get_mode().mode == '\22' then
+    vim.notify('Formatting a visual block is not supported', vim.log.levels.WARN)
+    return
+  end
   require('conform').format({ async = true, lsp_format = 'fallback' })
 end
 local function toggle_comment_insert()
@@ -39,9 +43,12 @@ local function toggle_comment_insert()
 end
 map({ 'n', 'x' }, '<leader>F', format_buffer, 'Format')
 map({ 'n', 'x' }, '<leader>lf', format_buffer, 'Format')
-vim.keymap.set('n', '<D-/>', 'gcc', { remap = true, silent = true, desc = 'Toggle comment line' })
-vim.keymap.set('x', '<D-/>', 'gc', { remap = true, silent = true, desc = 'Toggle comment selection' })
-map('i', '<D-/>', toggle_comment_insert, 'Toggle comment line')
+-- tmux rewrites Cmd (Super) as Alt, so Cmd+/ arrives as <M-/> inside tmux.
+for _, key in ipairs({ '<D-/>', '<M-/>' }) do
+  vim.keymap.set('n', key, 'gcc', { remap = true, silent = true, desc = 'Toggle comment line' })
+  vim.keymap.set('x', key, 'gc', { remap = true, silent = true, desc = 'Toggle comment selection' })
+  map('i', key, toggle_comment_insert, 'Toggle comment line')
+end
 map('n', '<leader>tf', function()
   vim.b.disable_autoformat = not vim.b.disable_autoformat
   vim.notify('Format on save: ' .. (vim.b.disable_autoformat and 'off' or 'on'))
