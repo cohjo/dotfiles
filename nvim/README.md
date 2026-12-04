@@ -18,10 +18,11 @@ Space e opens the built-in file explorer. Run `nvim .` from a project root.
 `gd`: definition; `gr`: references; `gi`: implementation; `K`: documentation.
 Space rn renames; Space ca opens code actions; Space d shows line diagnostics;
 Space D lists diagnostics. `[d` / `]d` move between diagnostics.
-Space lf formats; Space tf toggles formatting on save for the current buffer.
-Completion: Ctrl Space opens, Ctrl n/p selects, Ctrl y accepts, Ctrl e dismisses.
+Space F (or Space lf) formats the buffer or visual selection; Space tf toggles formatting on save for the current buffer.
+Completion: Ctrl Space opens, Ctrl n/p or Up/Down selects, Enter (or Ctrl y) accepts with auto-imports, Ctrl e cancels.
 Ctrl Space in normal/visual mode expands Treesitter selections, Backspace shrinks.
-`gcc` / `gc` use Neovim's built-in commenting.
+Cmd+/ (or `gcc` / `gc`) toggles comments in normal, visual and insert modes using Neovim's built-in commenting.
+Inside tmux, Cmd+/ arrives as Alt+/, which is mapped too; use Alt+/ in terminals that do not send Cmd keys.
 
 Space hp previews a Git hunk; Space hs stages it; Space hr resets it.
 Space gb opens full Git blame details for the current line; Space tb toggles

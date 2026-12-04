@@ -16,7 +16,39 @@ map('n', '<leader>rn', function() vim.lsp.buf.rename() end, 'Rename symbol')
 map({ 'n', 'x' }, '<leader>ca', function() vim.lsp.buf.code_action() end, 'Code action')
 map('n', '<leader>d', function() require('diagnostics').setup(); vim.diagnostic.open_float() end, 'Line diagnostics')
 map('n', '<leader>D', function() require('features').extra().pickers.diagnostic() end, 'Project diagnostics')
-map('n', '<leader>lf', function() require('conform').format({ async = true, lsp_format = 'fallback' }) end, 'Format')
+local function format_buffer()
+  if vim.api.nvim_get_mode().mode == '\22' then
+    vim.notify('Formatting a visual block is not supported', vim.log.levels.WARN)
+    return
+  end
+  require('conform').format({ async = true, lsp_format = 'fallback' })
+end
+local function toggle_comment_insert()
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  local before = vim.api.nvim_get_current_line()
+  vim.cmd('normal gcc')
+  local after = vim.api.nvim_get_current_line()
+  local delta = #after - #before
+  local b_idx, a_idx = before:find('%S'), after:find('%S')
+  if b_idx and a_idx then
+    local in_after = after:find(before:sub(b_idx), 1, true)
+    local in_before = before:find(after:sub(a_idx), 1, true)
+    if in_after then
+      delta = in_after - b_idx
+    elseif in_before then
+      delta = a_idx - in_before
+    end
+  end
+  vim.api.nvim_win_set_cursor(0, { row, math.max(0, math.min(#after, col + delta)) })
+end
+map({ 'n', 'x' }, '<leader>F', format_buffer, 'Format')
+map({ 'n', 'x' }, '<leader>lf', format_buffer, 'Format')
+-- tmux rewrites Cmd (Super) as Alt, so Cmd+/ arrives as <M-/> inside tmux.
+for _, key in ipairs({ '<D-/>', '<M-/>' }) do
+  vim.keymap.set('n', key, 'gcc', { remap = true, silent = true, desc = 'Toggle comment line' })
+  vim.keymap.set('x', key, 'gc', { remap = true, silent = true, desc = 'Toggle comment selection' })
+  map('i', key, toggle_comment_insert, 'Toggle comment line')
+end
 map('n', '<leader>tf', function()
   vim.b.disable_autoformat = not vim.b.disable_autoformat
   vim.notify('Format on save: ' .. (vim.b.disable_autoformat and 'off' or 'on'))

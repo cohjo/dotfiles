@@ -1,3 +1,23 @@
+-- Conform's selection ranges end on the last selected byte (inclusive, as LSP expects),
+-- but these CLI formatters read the end as exclusive. Move it past the last character.
+-- `encoding` converts byte offset arguments (e.g. Prettier counts UTF-16 code units).
+local function exclusive_range_args(name, encoding)
+  return function(self, ctx)
+    local range = vim.deepcopy(ctx.range)
+    local row, col = range['end'][1], range['end'][2]
+    local line = vim.api.nvim_buf_get_lines(ctx.buf, row - 1, row, true)[1]
+    range['end'][2] = col < 0 and 0 or col >= #line and #line or col + vim.str_utf_end(line, col + 1) + 1
+    local args = require('conform.formatters.' .. name).range_args(self, vim.tbl_extend('force', ctx, { range = range }))
+    if not encoding then return args end
+    local text = table.concat(vim.api.nvim_buf_get_lines(ctx.buf, 0, -1, true), '\n')
+    return vim.tbl_map(function(arg)
+      return (arg:gsub('^(%-%-range%-%a+=)(%d+)$', function(flag, offset)
+        return flag .. vim.str_utfindex(text:sub(1, tonumber(offset)), encoding)
+      end))
+    end, args)
+  end
+end
+
 return {
   { 'folke/tokyonight.nvim', lazy = false, priority = 1000, config = function()
     require('tokyonight').setup({ style = 'night' })
@@ -62,9 +82,15 @@ return {
   { 'saghen/blink.cmp', version = '1.*', event = 'InsertEnter', opts = {
     keymap = vim.g.mobile and {
       preset = 'default', ['<Tab>'] = { 'show', 'select_next', 'fallback' },
-      ['<CR>'] = { 'accept', 'fallback' }, ['<Esc>'] = { function(cmp) cmp.hide(); return false end, 'fallback' },
-    } or { preset = 'default', ['<Esc>'] = { function(cmp) cmp.hide(); return false end, 'fallback' } },
+      ['<CR>'] = { 'select_and_accept', 'fallback' }, ['<Esc>'] = { function(cmp) cmp.hide(); return false end, 'fallback' },
+    } or {
+      preset = 'default',
+      ['<CR>'] = { 'select_and_accept', 'fallback' },
+      ['<Esc>'] = { function(cmp) cmp.hide(); return false end, 'fallback' },
+    },
     completion = {
+      accept = { resolve_timeout_ms = 500 },
+      list = { selection = { preselect = true, auto_insert = false } },
       menu = { auto_show = not vim.g.mobile, max_height = vim.g.mobile and 6 or 10,
         draw = { columns = { { 'label', 'label_description', gap = 1 } } },
       },
@@ -128,6 +154,19 @@ return {
       end
       return vim.lsp.rpc.start(cmd, dispatchers, { cwd = root, env = config.cmd_env })
     end })
+    vim.lsp.config('ty', {
+      settings = { ty = { completions = { autoImport = true } } },
+    })
+    vim.lsp.config('ts_ls', {
+      init_options = {
+        hostInfo = 'neovim',
+        preferences = {
+          includeCompletionsForModuleExports = true,
+          includeCompletionsForImportStatements = true,
+          includeCompletionsWithInsertText = true,
+        },
+      },
+    })
     -- Lint ordinary TS/JS projects even before an Oxlint config is added.
     vim.lsp.config('oxlint', { root_dir = function(bufnr, on_dir)
       local file = vim.api.nvim_buf_get_name(bufnr)
@@ -152,6 +191,7 @@ return {
     vim.lsp.config('sqls', { root_markers = { '.sqls.yml', 'package.json', 'pyproject.toml', '.git' } })
     vim.lsp.config('lua_ls', { settings = { Lua = {
       runtime = { version = 'LuaJIT' }, diagnostics = { globals = { 'vim' } },
+      completion = { autoRequire = true },
       workspace = { checkThirdParty = false }, telemetry = { enable = false },
     } } })
     local tools = require('toolchain')
@@ -182,9 +222,14 @@ return {
       -- SQL format-on-save is intentionally disabled below.
       sql = { 'sql_formatter' },
     },
+    formatters = {
+      stylua = { range_args = exclusive_range_args('stylua') },
+      ruff_format = { range_args = exclusive_range_args('ruff_format') },
+      prettier = { range_args = exclusive_range_args('prettier', 'utf-16') },
+    },
     format_on_save = function(buf)
       if vim.g.disable_autoformat or vim.b[buf].disable_autoformat or vim.bo[buf].filetype == 'sql' then return end
-      return { timeout_ms = 1500, lsp_format = 'fallback' }
+      return { timeout_ms = 3000, lsp_format = 'fallback' }
     end,
   } },
   { 'nvim-treesitter/nvim-treesitter', branch = 'master', event = { 'BufReadPost', 'BufNewFile' },
